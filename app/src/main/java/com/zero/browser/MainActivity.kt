@@ -84,7 +84,7 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 17f
-            singleLine = true
+            setSingleLine(true)
             setPadding(14, 8, 14, 8)
             background = rounded(Color.rgb(30, 38, 54), 12f)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
