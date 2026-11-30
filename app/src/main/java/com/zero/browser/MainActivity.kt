@@ -146,6 +146,13 @@ class MainActivity : Activity() {
             settings.loadsImagesAutomatically = true; settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             webViewClient = WebViewClient(); webChromeClient = WebChromeClient()
+            val prefs = getSharedPreferences("browser_settings", MODE_PRIVATE)
+            settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
+            settings.domStorageEnabled = prefs.getBoolean("dom_storage", true)
+            settings.loadsImagesAutomatically = prefs.getBoolean("images", true)
+            settings.textZoom = prefs.getInt("text_zoom", 100)
+            settings.userAgentString = if (prefs.getBoolean("desktop_mode", false)) "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" else WebSettings.getDefaultUserAgent(this@MainActivity)
+            CookieManager.getInstance().setAcceptCookie(prefs.getBoolean("cookies", true))
             isFocusable = true; isFocusableInTouchMode = true
         }
         root.addView(homePanel, LinearLayout.LayoutParams(-1, 0, 1f))
