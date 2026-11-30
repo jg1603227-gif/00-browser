@@ -135,7 +135,7 @@ class MainActivity : Activity() {
         }
         root.addView(favorites)
 
-        homePanel = ScrollView(this).apply { fillViewport = true; setBackgroundColor(bg) }
+        homePanel = ScrollView(this).apply { setFillViewport(true); setBackgroundColor(bg) }
         webView = WebView(this).apply {
             setBackgroundColor(Color.WHITE)
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
