@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         showingHome = true; homePanel.visibility = View.VISIBLE; webView.visibility = View.GONE
         tabLabel.text = "TechPulse Notícias"; address.setText("")
         val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(22), dp(28), dp(22)); setBackgroundColor(bg)
+            orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(22), dp(28), dp(22)); setBackgroundColor(if (getSharedPreferences(prefsName, MODE_PRIVATE).getString("home_background_uri", null).isNullOrBlank()) bg else Color.TRANSPARENT)
         }
         val portal = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(22))
@@ -326,7 +326,7 @@ class MainActivity : Activity() {
             favoritesBar.visibility = if (it) View.VISIBLE else View.GONE
         }
         settingButton("Aa  Tamanho da fonte", "Atual: ${prefs.getInt("text_zoom", 100)}%") {
-            chooseValue("Tamanho da fonte", arrayOf("75%", "90%", "100%", "110%", "125%", "150%"), prefs.getInt("text_zoom", 100) / 25 - 3) { i ->
+            chooseValue("Tamanho da fonte", arrayOf("75%", "90%", "100%", "110%", "125%", "150%"), intArrayOf(75, 90, 100, 110, 125, 150).indexOf(prefs.getInt("text_zoom", 100))) { i ->
                 val v = intArrayOf(75, 90, 100, 110, 125, 150)[i]; prefs.edit().putInt("text_zoom", v).apply(); webView.settings.textZoom = v; showSettings()
             }
         }
