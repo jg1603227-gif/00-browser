@@ -86,7 +86,7 @@ class MainActivity : Activity() {
 
         // Top tab strip
         val tabs = strip(44, top).apply { setPadding(dp(10), 0, dp(12), 0) }
-        tabs.addView(label("●  ●  ●", 15f, pink, true), LinearLayout.LayoutParams(dp(78), -1))
+        tabs.addView(BrowserLogoView(this), LinearLayout.LayoutParams(dp(112), dp(40)))
         val active = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), 0, dp(12), 0); background = shape(panel, 13, border)
@@ -111,11 +111,21 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(4), dp(8), dp(4))
             background = shape(Color.rgb(12, 4, 23), 17, Color.rgb(57, 28, 91))
         }
-        omnibox.addView(label("AURA", 11f, Color.rgb(53, 181, 143), true).apply {
-            gravity = Gravity.CENTER; background = shape(Color.rgb(20, 34, 42), 8)
-        }, LinearLayout.LayoutParams(dp(52), dp(28)))
+        val searchEngines = arrayOf("Google", "Bing", "DuckDuckGo", "Yahoo", "Ecosia")
+        val enginePicker = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, searchEngines)
+            val saved = getSharedPreferences("browser_settings", MODE_PRIVATE).getString("search_engine", "Google")
+            setSelection(searchEngines.indexOf(saved).coerceAtLeast(0))
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    getSharedPreferences("browser_settings", MODE_PRIVATE).edit().putString("search_engine", searchEngines[position]).apply()
+                }
+            }
+        }
+        omnibox.addView(enginePicker, LinearLayout.LayoutParams(dp(118), dp(42)))
         address = EditText(this).apply {
-            hint = "aura://news"; setHintTextColor(muted); setTextColor(white); textSize = 16f
+            hint = "Pesquisar ou digitar endereço"; setHintTextColor(muted); setTextColor(white); textSize = 16f
             setSingleLine(true); setPadding(dp(12), 0, dp(8), 0); background = null
             imeOptions = EditorInfo.IME_ACTION_GO
             setOnEditorActionListener { _, _, _ -> navigate(address.text.toString()); true }
@@ -162,7 +172,7 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         showingHome = true; homePanel.visibility = View.VISIBLE; webView.visibility = View.GONE
-        tabLabel.text = "TechPulse Notícias"; address.setText("aura://news")
+        tabLabel.text = "TechPulse Notícias"; address.setText("")
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(22), dp(28), dp(22)); setBackgroundColor(bg)
         }
@@ -276,7 +286,7 @@ class MainActivity : Activity() {
         }
 
         section("Geral", "Preferências principais do navegador")
-        val engines = arrayOf("Google", "Bing", "DuckDuckGo")
+        val engines = arrayOf("Google", "Bing", "DuckDuckGo", "Yahoo", "Ecosia")
         val engine = prefs.getString("search_engine", "Google") ?: "Google"
         settingButton("Mecanismo de pesquisa", engine) {
             AlertDialog.Builder(this).setTitle("Escolher pesquisa")
@@ -363,13 +373,13 @@ class MainActivity : Activity() {
         val notes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(35), dp(30), dp(35), dp(30)) }
         notes.addView(label("Notas", 26f, white, true))
         notes.addView(label("Seu espaço de anotações do 00 Browser.", 16f, muted))
-        homePanel.addView(notes); address.setText("aura://notes")
+        homePanel.addView(notes); address.setText("")
     }
 
     private fun navigate(input: String) {
         val value = input.trim()
         if (value.isEmpty()) { address.requestFocus(); return }
-        if (value.startsWith("aura://")) { showHome(); return }
+        if (value.startsWith("00://")) { showHome(); return }
         val url = when {
             value.startsWith("https://") || value.startsWith("http://") -> value
             value.contains(".") && !value.contains(" ") -> "https://$value"
@@ -378,6 +388,8 @@ class MainActivity : Activity() {
                 when (getSharedPreferences("browser_settings", MODE_PRIVATE).getString("search_engine", "Google")) {
                     "Bing" -> "https://www.bing.com/search?q=$query"
                     "DuckDuckGo" -> "https://duckduckgo.com/?q=$query"
+                    "Yahoo" -> "https://search.yahoo.com/search?p=$query"
+                    "Ecosia" -> "https://www.ecosia.org/search?q=$query"
                     else -> "https://www.google.com/search?q=$query"
                 }
             }
@@ -399,5 +411,26 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (::webView.isInitialized) { webView.stopLoading(); webView.destroy() }
         super.onDestroy()
+    }
+}
+
+
+private class BrowserLogoView(context: android.content.Context) : View(context) {
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        val shader = android.graphics.LinearGradient(0f, 0f, w, h,
+            intArrayOf(Color.rgb(63, 231, 235), Color.rgb(91, 151, 255), Color.rgb(232, 70, 199)),
+            null, android.graphics.Shader.TileMode.CLAMP)
+        p.shader = shader; p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2.4f
+        canvas.drawRoundRect(android.graphics.RectF(2f, 2f, w-2f, h-2f), 12f, 12f, p)
+        canvas.drawOval(android.graphics.RectF(w*.13f, h*.12f, w*.34f, h*.68f), p)
+        canvas.drawOval(android.graphics.RectF(w*.18f, h*.20f, w*.29f, h*.60f), p)
+        p.style = android.graphics.Paint.Style.FILL; p.textAlign = android.graphics.Paint.Align.LEFT
+        p.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        p.textSize = 10f
+        canvas.drawText("BROWSER", w*.39f, h*.57f, p)
+        p.shader = null
     }
 }
