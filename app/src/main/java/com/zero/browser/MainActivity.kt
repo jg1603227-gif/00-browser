@@ -390,8 +390,19 @@ class MainActivity : Activity() {
         root.scaleY = scale
         val enabled = prefs.getBoolean("ambilight", false)
         val level = prefs.getString("ambilight_intensity", "Suave")
-        val stroke = when (level) { "Forte" -> 8; "Média" -> 5; else -> 2 }
-        root.foreground = if (enabled) GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke(dp(stroke), Color.rgb(65,145,255)); cornerRadius = dp(8).toFloat() } else null
+        val glowAlpha = when (level) { "Forte" -> 54; "Média" -> 30; else -> 14 }
+        // Ambilight discreto: iluminação ambiental no fundo, sem moldura ao redor do app.
+        root.foreground = null
+        root.background = if (enabled) GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                bg,
+                Color.argb(glowAlpha, 35, 120, 220),
+                bg,
+                Color.argb(glowAlpha / 2, 110, 65, 190),
+                bg
+            )
+        ) else GradientDrawable().apply { setColor(bg) }
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (prefs.getBoolean("cinema_mode", false)) (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) else View.SYSTEM_UI_FLAG_VISIBLE
     }
