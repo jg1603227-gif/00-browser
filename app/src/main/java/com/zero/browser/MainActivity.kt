@@ -1,6 +1,7 @@
 package com.zero.browser
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
@@ -10,12 +11,14 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.inputmethod.EditorInfo
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
@@ -121,7 +124,7 @@ class MainActivity : Activity() {
         omnibox.addView(action("Ir", true) { navigate(address.text.toString()) }, LinearLayout.LayoutParams(dp(54), dp(42)))
         nav.addView(omnibox, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(12); rightMargin = dp(12) })
         nav.addView(toolbar("◐") { Toast.makeText(this, "Tema do navegador", Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(dp(38), -1))
-        nav.addView(toolbar("⋮") { Toast.makeText(this, "Menu do 00 Browser", Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(dp(38), -1))
+        nav.addView(toolbar("⋮") { showSettings() }, LinearLayout.LayoutParams(dp(38), -1))
         root.addView(nav)
 
         // Favorites row
@@ -130,7 +133,7 @@ class MainActivity : Activity() {
         listOf("★  Nova Aba", "★  TechPulse", "★  Notas", "★  Configurações").forEachIndexed { index, name ->
             favorites.addView(label(name, 13f, white).apply {
                 setPadding(dp(8), 0, dp(12), 0); isFocusable = true
-                setOnClickListener { when (index) { 0, 1 -> showHome(); 2 -> showNotes(); else -> Toast.makeText(this@MainActivity, "Configurações", Toast.LENGTH_SHORT).show() } }
+                setOnClickListener { when (index) { 0, 1 -> showHome(); 2 -> showNotes(); else -> showSettings() } }
             })
         }
         root.addView(favorites)
@@ -201,6 +204,149 @@ class MainActivity : Activity() {
         outer.addView(portal)
         homePanel.removeAllViews()
         homePanel.addView(outer)
+    }
+
+
+    private fun showSettings() {
+        showingHome = true
+        webView.visibility = View.GONE
+        homePanel.visibility = View.VISIBLE
+        address.setText("00://settings")
+        tabLabel.text = "Configurações"
+        homePanel.removeAllViews()
+
+        val prefs = getSharedPreferences("browser_settings", MODE_PRIVATE)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(34), dp(26), dp(34), dp(32))
+            setBackgroundColor(bg)
+        }
+        page.addView(label("Configurações", 28f, white, true))
+        page.addView(label("Personalize sua experiência no 00 Browser", 15f, muted),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(22) })
+
+        fun section(title: String, description: String) {
+            page.addView(label(title, 19f, white, true),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+            page.addView(label(description, 13f, muted),
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        fun settingSwitch(title: String, detail: String, key: String, default: Boolean, changed: (Boolean) -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = shape(panel, 14, border)
+                isFocusable = true
+            }
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(label(title, 15f, white, true))
+            texts.addView(label(detail, 12f, muted))
+            row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+            val toggle = Switch(this).apply {
+                isChecked = prefs.getBoolean(key, default)
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit().putBoolean(key, checked).apply()
+                    changed(checked)
+                }
+            }
+            row.addView(toggle)
+            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+        }
+        fun settingButton(title: String, detail: String, click: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = shape(panel, 14, border)
+                isFocusable = true
+                isClickable = true
+                setOnClickListener { click() }
+            }
+            row.addView(label(title, 15f, white, true))
+            row.addView(label(detail, 12f, muted))
+            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+        }
+
+        section("Geral", "Preferências principais do navegador")
+        val engines = arrayOf("Google", "Bing", "DuckDuckGo")
+        val engine = prefs.getString("search_engine", "Google") ?: "Google"
+        settingButton("Mecanismo de pesquisa", engine) {
+            AlertDialog.Builder(this).setTitle("Escolher pesquisa")
+                .setSingleChoiceItems(engines, engines.indexOf(engine).coerceAtLeast(0)) { dialog, which ->
+                    prefs.edit().putString("search_engine", engines[which]).apply()
+                    dialog.dismiss()
+                    showSettings()
+                }.setNegativeButton("Cancelar", null).show()
+        }
+        settingButton("Página inicial", prefs.getString("home_page", "Página inicial do 00") ?: "Página inicial do 00") {
+            val field = EditText(this).apply {
+                setText(prefs.getString("home_url", ""))
+                hint = "https://exemplo.com"
+                setSingleLine(true)
+            }
+            AlertDialog.Builder(this).setTitle("Página inicial personalizada")
+                .setMessage("Deixe vazio para usar a página inicial do 00 Browser.")
+                .setView(field)
+                .setPositiveButton("Salvar") { _, _ ->
+                    prefs.edit().putString("home_url", field.text.toString().trim())
+                        .putString("home_page", if (field.text.isNullOrBlank()) "Página inicial do 00" else field.text.toString().trim()).apply()
+                    showSettings()
+                }.setNegativeButton("Cancelar", null).show()
+        }
+
+        section("Sites e conteúdo", "Controle como as páginas são exibidas")
+        settingSwitch("JavaScript", "Permite que sites tenham funções interativas", "javascript", true) {
+            webView.settings.javaScriptEnabled = it
+        }
+        settingSwitch("Armazenamento de sites", "Permite que sites salvem preferências e sessões", "dom_storage", true) {
+            webView.settings.domStorageEnabled = it
+        }
+        settingSwitch("Carregar imagens", "Exibe imagens das páginas visitadas", "images", true) {
+            webView.settings.loadsImagesAutomatically = it
+        }
+        settingSwitch("Versão para computador", "Solicita aos sites a versão desktop", "desktop_mode", false) {
+            webView.settings.userAgentString = if (it) {
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+            } else WebSettings.getDefaultUserAgent(this)
+            if (!showingHome.not()) { /* keep the current screen visible */ }
+        }
+
+        section("Privacidade e segurança", "Ferramentas para cuidar dos seus dados")
+        settingSwitch("Aceitar cookies", "Necessário para manter login e preferências em muitos sites", "cookies", true) {
+            CookieManager.getInstance().setAcceptCookie(it)
+        }
+        settingButton("Limpar dados de navegação", "Apagar cache, histórico e cookies armazenados") {
+            AlertDialog.Builder(this).setTitle("Limpar dados?")
+                .setMessage("Isso pode desconectar você de sites. Esta ação não pode ser desfeita.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Limpar") { _, _ ->
+                    webView.clearCache(true)
+                    webView.clearHistory()
+                    CookieManager.getInstance().removeAllCookies(null)
+                    CookieManager.getInstance().flush()
+                    Toast.makeText(this, "Dados de navegação limpos", Toast.LENGTH_SHORT).show()
+                }.show()
+        }
+
+        section("Acessibilidade", "Ajustes para facilitar a leitura na TV")
+        settingButton("Tamanho do texto", "Atual: ${prefs.getInt("text_zoom", 100)}%") {
+            val levels = arrayOf("75%", "90%", "100%", "110%", "125%", "150%")
+            val values = intArrayOf(75, 90, 100, 110, 125, 150)
+            val current = prefs.getInt("text_zoom", 100)
+            AlertDialog.Builder(this).setTitle("Tamanho do texto")
+                .setSingleChoiceItems(levels, values.indexOf(current).coerceAtLeast(0)) { dialog, which ->
+                    prefs.edit().putInt("text_zoom", values[which]).apply()
+                    webView.settings.textZoom = values[which]
+                    dialog.dismiss()
+                    showSettings()
+                }.setNegativeButton("Cancelar", null).show()
+        }
+        settingButton("Sobre o 00 Browser", "Versão 1.0 • Navegador experimental para Android TV") {
+            AlertDialog.Builder(this).setTitle("00 Browser")
+                .setMessage("Navegador experimental para Android TV e Google TV. Usa o Android System WebView; a compatibilidade depende do sistema e dos sites.")
+                .setPositiveButton("OK", null).show()
+        }
+        homePanel.addView(page)
     }
 
     private fun showNotes() {
