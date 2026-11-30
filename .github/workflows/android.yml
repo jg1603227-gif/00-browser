@@ -20,10 +20,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+      - name: Build debug APKs for each CPU architecture
         run: gradle assembleDebug
-      - name: Upload APK
+      - name: Upload ARM64 APK (most modern TVs)
         uses: actions/upload-artifact@v4
         with:
-          name: 00-browser-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: 00-browser-arm64-v8a
+          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          if-no-files-found: error
+      - name: Upload ARM 32-bit APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 00-browser-armeabi-v7a
+          path: app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          if-no-files-found: error
+      - name: Upload x86 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 00-browser-x86
+          path: app/build/outputs/apk/debug/app-x86-debug.apk
+          if-no-files-found: error
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 00-browser-x86_64
+          path: app/build/outputs/apk/debug/app-x86_64-debug.apk
+          if-no-files-found: error
