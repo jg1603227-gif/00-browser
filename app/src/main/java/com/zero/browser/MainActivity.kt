@@ -261,7 +261,7 @@ class MainActivity : Activity() {
                 try {
                   const u = new URL(url, location.href);
                   if (u.protocol !== "https:" && u.protocol !== "http:") return;
-                  if (!/\\.(mp4|webm|ogv|mov|m4v)(?:$|[?#])/i.test(u.href)) return;
+                  if (!/\.(mp4|webm|ogv|mov|m4v)(?:$|[?#])/i.test(u.href)) return;
                   found.set(u.href, title || u.pathname.split("/").pop() || "Vídeo");
                 } catch(e) {}
               };
