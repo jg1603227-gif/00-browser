@@ -2,6 +2,8 @@ package com.zero.browser
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
+import android.os.Environment
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -74,6 +76,9 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var address: EditText
     private lateinit var webView: WebView
+    private lateinit var browserArea: LinearLayout
+    private lateinit var videoPanel: LinearLayout
+    private var videoPanelOpen = false
     private lateinit var homePanel: ScrollView
     private lateinit var tabLabel: TextView
     private val prefsName = "browser_settings"
@@ -190,6 +195,7 @@ class MainActivity : Activity() {
         omnibox.addView(action("Ir", true) { navigate(address.text.toString()) }, LinearLayout.LayoutParams(dp(54), dp(42)))
         nav.addView(omnibox, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(12); rightMargin = dp(12) })
         nav.addView(toolbar("◐") { Toast.makeText(this, "Tema do navegador", Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(dp(38), -1))
+        nav.addView(toolbar("▤") { toggleVideoPanel() }, LinearLayout.LayoutParams(dp(38), -1))
         nav.addView(toolbar("⋮") { showSettings() }, LinearLayout.LayoutParams(dp(38), -1))
         root.addView(nav)
 
@@ -205,6 +211,7 @@ class MainActivity : Activity() {
                     val pageUrl = url ?: return
                     if (pageUrl.startsWith("http://") || pageUrl.startsWith("https://")) {
                         applyPageTheme()
+                        scanPageVideos()
                         saveVisitedSite(pageUrl, view?.title ?: pageUrl)
                         if (!showingHome) {
                             tabLabel.text = (view?.title ?: pageUrl).take(24)
@@ -223,9 +230,98 @@ class MainActivity : Activity() {
             CookieManager.getInstance().setAcceptCookie(prefs.getBoolean("cookies", true))
             isFocusable = true; isFocusableInTouchMode = true
         }
-        root.addView(homePanel, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
+        browserArea = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        videoPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(panel)
+            visibility = View.GONE
+        }
+        browserArea.addView(homePanel, LinearLayout.LayoutParams(0, -1, 1f))
+        browserArea.addView(webView, LinearLayout.LayoutParams(0, -1, 1f))
+        browserArea.addView(videoPanel, LinearLayout.LayoutParams(dp(270), -1))
+        root.addView(browserArea, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+
+    private fun toggleVideoPanel() {
+        if (!::videoPanel.isInitialized) return
+        videoPanelOpen = !videoPanelOpen
+        videoPanel.visibility = if (videoPanelOpen) View.VISIBLE else View.GONE
+        if (videoPanelOpen) scanPageVideos()
+    }
+
+    private fun scanPageVideos() {
+        if (!::webView.isInitialized || !::videoPanel.isInitialized || showingHome) return
+        val script = """
+            (function(){
+              const found = new Map();
+              const add = (url, title) => {
+                try {
+                  const u = new URL(url, location.href);
+                  if (u.protocol !== "https:" && u.protocol !== "http:") return;
+                  if (!/\\.(mp4|webm|ogv|mov|m4v)(?:$|[?#])/i.test(u.href)) return;
+                  found.set(u.href, title || u.pathname.split("/").pop() || "Vídeo");
+                } catch(e) {}
+              };
+              document.querySelectorAll("video").forEach((v, i) => {
+                add(v.currentSrc || v.src, v.getAttribute("title") || ("Vídeo " + (i+1)));
+                v.querySelectorAll("source").forEach(s => add(s.src, s.getAttribute("type") || "Vídeo"));
+              });
+              document.querySelectorAll('a[href]').forEach(a => add(a.href, a.textContent.trim()));
+              return JSON.stringify(Array.from(found, ([url,title]) => ({url,title})).slice(0,40));
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script) { result ->
+            runOnUiThread {
+                val raw = try { org.json.JSONTokener(result ?: "\"[]\"").nextValue() as? String ?: "[]" } catch (_: Exception) { "[]" }
+                renderVideoItems(JSONArray(raw))
+            }
+        }
+    }
+
+    private fun renderVideoItems(items: JSONArray) {
+        if (!::videoPanel.isInitialized) return
+        videoPanel.removeAllViews()
+        videoPanel.addView(label("Vídeos desta página", 17f, white, true), LinearLayout.LayoutParams(-1, dp(42)))
+        videoPanel.addView(label("Arquivos de mídia com endereço direto.", 11f, muted), LinearLayout.LayoutParams(-1, dp(42)))
+        if (items.length() == 0) {
+            videoPanel.addView(label("Nenhum vídeo direto detectado. Players protegidos ou externos podem não aparecer.", 13f, muted))
+            return
+        }
+        val list = ScrollView(this)
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val url = item.optString("url")
+            val title = item.optString("title").ifBlank { "Vídeo " + (i + 1) }
+            rows.addView(action("⬇  " + title.take(32), false) { downloadPageVideo(url, title) },
+                LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(7) })
+        }
+        list.addView(rows)
+        videoPanel.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private fun downloadPageVideo(url: String, title: String) {
+        try {
+            val uri = Uri.parse(url)
+            if (uri.scheme != "https" && uri.scheme != "http") {
+                Toast.makeText(this, "Endereço de vídeo inválido", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val safeName = title.substringAfterLast('/').substringBefore('?')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_").take(70).ifBlank { "video.mp4" }
+            val request = DownloadManager.Request(uri)
+                .setTitle(safeName)
+                .setDescription("Download solicitado pelo 00 Browser")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, safeName)
+            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            Toast.makeText(this, "Download iniciado", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não foi possível iniciar o download", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun applyPageTheme() {
@@ -297,7 +393,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
-        showingHome = true; homePanel.visibility = View.VISIBLE; webView.visibility = View.GONE
+        showingHome = true; homePanel.visibility = View.VISIBLE; webView.visibility = View.GONE; if (::videoPanel.isInitialized) videoPanel.visibility = View.GONE; videoPanelOpen = false
         tabLabel.text = "TechPulse Notícias"; address.setText("")
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(22), dp(28), dp(22)); setBackgroundColor(if (getSharedPreferences(prefsName, MODE_PRIVATE).getString("home_background_uri", null).isNullOrBlank()) bg else Color.TRANSPARENT)
@@ -341,6 +437,8 @@ class MainActivity : Activity() {
     private fun showSettings() {
         showingHome = true
         webView.visibility = View.GONE
+        if (::videoPanel.isInitialized) videoPanel.visibility = View.GONE
+        videoPanelOpen = false
         homePanel.visibility = View.VISIBLE
         address.setText("")
         tabLabel.text = "Configurações"
@@ -579,6 +677,7 @@ class MainActivity : Activity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (videoPanelOpen) { videoPanelOpen = false; videoPanel.visibility = View.GONE; return true }
             if (!showingHome && webView.canGoBack()) { webView.goBack(); return true }
             if (!showingHome) { showHome(); return true }
         }
