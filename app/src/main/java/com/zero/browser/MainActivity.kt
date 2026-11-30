@@ -38,15 +38,16 @@ class MainActivity : Activity() {
     private val PICK_BACKGROUND = 4102
     private var showingHome = true
     private var selectedCategory = "Todas"
-    private val bg = Color.rgb(13, 6, 27)
-    private val top = Color.rgb(25, 10, 44)
-    private val panel = Color.rgb(30, 12, 53)
-    private val card = Color.rgb(43, 20, 76)
-    private val border = Color.rgb(83, 39, 151)
-    private val pink = Color.rgb(235, 66, 164)
-    private val white = Color.rgb(246, 239, 255)
-    private val muted = Color.rgb(184, 160, 211)
-    private val accent = Color.rgb(202, 87, 179)
+    private val currentTheme: String get() = getSharedPreferences(prefsName, MODE_PRIVATE).getString("theme", "Cyberpunk") ?: "Cyberpunk"
+    private val bg: Int get() = when (currentTheme) { "Claro" -> Color.rgb(240,244,250); "Azul" -> Color.rgb(5,17,35); "Escuro" -> Color.rgb(13,16,22); else -> Color.rgb(13,6,27) }
+    private val top: Int get() = when (currentTheme) { "Claro" -> Color.rgb(224,231,241); "Azul" -> Color.rgb(9,31,58); "Escuro" -> Color.rgb(25,29,38); else -> Color.rgb(25,10,44) }
+    private val panel: Int get() = when (currentTheme) { "Claro" -> Color.WHITE; "Azul" -> Color.rgb(13,43,75); "Escuro" -> Color.rgb(30,35,46); else -> Color.rgb(30,12,53) }
+    private val card: Int get() = when (currentTheme) { "Claro" -> Color.rgb(232,238,247); "Azul" -> Color.rgb(17,55,91); "Escuro" -> Color.rgb(40,47,61); else -> Color.rgb(43,20,76) }
+    private val border: Int get() = when (currentTheme) { "Claro" -> Color.rgb(170,185,207); "Azul" -> Color.rgb(36,103,160); "Escuro" -> Color.rgb(75,85,105); else -> Color.rgb(83,39,151) }
+    private val pink: Int get() = when (currentTheme) { "Claro" -> Color.rgb(35,103,190); "Azul" -> Color.rgb(52,151,235); "Escuro" -> Color.rgb(115,145,220); else -> Color.rgb(235,66,164) }
+    private val white: Int get() = if (currentTheme == "Claro") Color.rgb(25,35,50) else Color.rgb(246,239,255)
+    private val muted: Int get() = if (currentTheme == "Claro") Color.rgb(85,100,120) else Color.rgb(184,160,211)
+    private val accent: Int get() = pink
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
@@ -239,7 +240,7 @@ class MainActivity : Activity() {
         showingHome = true
         webView.visibility = View.GONE
         homePanel.visibility = View.VISIBLE
-        address.setText("00://settings")
+        address.setText("")
         tabLabel.text = "Configurações"
         homePanel.removeAllViews()
 
@@ -295,22 +296,14 @@ class MainActivity : Activity() {
             page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
 
-        // APARÊNCIA E PERSONALIZAÇÃO — 5 opções
-        section("🎨  Aparência e Personalização  •  5 opções", "Personalize a tela inicial e a identidade visual")
-        settingButton("👤  Nome do perfil na tela inicial", prefs.getString("profile_name", "Visitante") ?: "Visitante") {
-            val field = EditText(this).apply { setText(prefs.getString("profile_name", "Visitante")) }
-            AlertDialog.Builder(this).setTitle("Nome do perfil").setMessage("Nome exibido na saudação ao abrir uma nova aba.")
-                .setView(field).setPositiveButton("Salvar") { _, _ -> prefs.edit().putString("profile_name", field.text.toString().ifBlank { "Visitante" }).apply(); showSettings() }
-                .setNegativeButton("Cancelar", null).show()
-        }
-        settingButton("◐  Tema visual", prefs.getString("theme", "Cyberpunk") ?: "Cyberpunk") {
+        section("Aparência e Personalização", "Personalize a tela inicial e a identidade visual")
+        settingButton("Tema visual", prefs.getString("theme", "Cyberpunk") ?: "Cyberpunk") {
             val themes = arrayOf("Cyberpunk", "Escuro", "Claro", "Azul")
             AlertDialog.Builder(this).setTitle("Tema visual").setSingleChoiceItems(themes, themes.indexOf(prefs.getString("theme", "Cyberpunk")).coerceAtLeast(0)) { d, i ->
-                prefs.edit().putString("theme", themes[i]).apply(); d.dismiss(); showSettings()
-                Toast.makeText(this, "Tema salvo. Algumas áreas podem exigir reinicialização.", Toast.LENGTH_SHORT).show()
+                prefs.edit().putString("theme", themes[i]).apply(); d.dismiss(); recreate()
             }.setNegativeButton("Cancelar", null).show()
         }
-        settingButton("🌄  Plano de fundo da tela inicial", prefs.getString("home_background_name", "Aurora") ?: "Aurora") {
+        settingButton("Plano de fundo da tela inicial", prefs.getString("home_background_name", "Aurora") ?: "Aurora") {
             val choices = arrayOf("Aurora", "Gradiente escuro", "Escolher imagem do dispositivo")
             AlertDialog.Builder(this).setTitle("Plano de fundo").setItems(choices) { _, which ->
                 when (which) {
@@ -322,54 +315,45 @@ class MainActivity : Activity() {
                 }
             }.show()
         }
-        settingSwitch("★  Mostrar barra de favoritos", "Exibe atalhos rápidos abaixo da barra de endereços", "show_favorites", true) {
+        settingSwitch("Mostrar barra de favoritos", "Exibe atalhos rápidos abaixo da barra de endereços", "show_favorites", true) {
             favoritesBar.visibility = if (it) View.VISIBLE else View.GONE
         }
-        settingButton("Aa  Tamanho da fonte", "Atual: ${prefs.getInt("text_zoom", 100)}%") {
+        settingButton("Tamanho da fonte", "Atual: ${prefs.getInt("text_zoom", 100)}%") {
             chooseValue("Tamanho da fonte", arrayOf("75%", "90%", "100%", "110%", "125%", "150%"), intArrayOf(75, 90, 100, 110, 125, 150).indexOf(prefs.getInt("text_zoom", 100))) { i ->
                 val v = intArrayOf(75, 90, 100, 110, 125, 150)[i]; prefs.edit().putInt("text_zoom", v).apply(); webView.settings.textZoom = v; showSettings()
             }
         }
 
         // BUSCA E NAVEGAÇÃO — 3 opções
-        section("🧭  Busca e Navegação  •  3 opções", "Controle como as pesquisas e sugestões funcionam")
+        section("Busca e Navegação", "Controle como as pesquisas e sugestões funcionam")
         val engines = arrayOf("Google", "Bing", "DuckDuckGo", "Yahoo", "Ecosia")
-        settingButton("⌕  Motor de busca padrão", prefs.getString("search_engine", "Google") ?: "Google") {
+        settingButton("Motor de busca padrão", prefs.getString("search_engine", "Google") ?: "Google") {
             val current = prefs.getString("search_engine", "Google") ?: "Google"
             AlertDialog.Builder(this).setTitle("Motor de busca").setSingleChoiceItems(engines, engines.indexOf(current).coerceAtLeast(0)) { d, i ->
                 prefs.edit().putString("search_engine", engines[i]).apply(); d.dismiss(); showSettings()
             }.setNegativeButton("Cancelar", null).show()
         }
-        settingSwitch("⧉  Abrir buscas em nova aba", "Preserva a página atual ao realizar uma busca", "search_new_tab", false) { }
-        settingSwitch("💡  Sugestões na barra de endereços", "Mostra atalhos rápidos enquanto você digita", "address_suggestions", true) { }
-
-        // PRIVACIDADE E SEGURANÇA — 3 opções
-        section("🛡️  Privacidade e Segurança  •  3 opções", "Ferramentas para reduzir rastreamento e proteger conexões")
-        settingSwitch("🛡  Aura Shield / Bloqueador de rastreadores", "Bloqueia cookies de terceiros; não substitui um bloqueador completo", "tracker_shield", true) {
-            CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !it)
-        }
-        settingSwitch("🔒  Modo HTTPS-Only", "Tenta usar HTTPS quando você informa um endereço HTTP", "https_only", false) { }
-        settingSwitch("🧹  Limpar histórico automaticamente", "Limpa o histórico de navegação ao fechar o app", "auto_clear_history", false) { }
+        settingSwitch("Abrir buscas em nova aba", "Preserva a página atual ao realizar uma busca", "search_new_tab", false) { }
+        settingSwitch("Sugestões na barra de endereços", "Mostra atalhos rápidos enquanto você digita", "address_suggestions", true) { }
 
         // SMART TV 4K — 4 opções
-        section("📺  Smart TV 4K  •  4 opções", "Ajustes de visualização para telas grandes")
-        settingSwitch("✨  Iluminação Ambilight", "Efeito visual dentro do navegador; não controla a iluminação física da TV", "ambilight", false) { }
-        settingButton("🌈  Intensidade do Ambilight", prefs.getString("ambilight_intensity", "Suave") ?: "Suave") {
+        section("Smart TV 4K", "Ajustes de visualização para telas grandes")
+        settingSwitch("Iluminação Ambilight", "Ativa um contorno luminoso dentro do navegador", "ambilight", false) { applyTvEffects() }
+        settingButton("Intensidade do Ambilight", prefs.getString("ambilight_intensity", "Suave") ?: "Suave") {
             val levels = arrayOf("Suave", "Média", "Forte")
             val current = prefs.getString("ambilight_intensity", "Suave") ?: "Suave"
             AlertDialog.Builder(this).setTitle("Intensidade do Ambilight").setSingleChoiceItems(levels, levels.indexOf(current).coerceAtLeast(0)) { d, i ->
-                prefs.edit().putString("ambilight_intensity", levels[i]).apply(); d.dismiss(); showSettings()
+                prefs.edit().putString("ambilight_intensity", levels[i]).apply(); d.dismiss(); applyTvEffects(); showSettings()
             }.setNegativeButton("Cancelar", null).show()
         }
-        settingButton("📐  Escala da interface na TV", prefs.getString("tv_scale", "110%") ?: "110%") {
+        settingButton("Escala da interface na TV", prefs.getString("tv_scale", "110%") ?: "110%") {
             val levels = arrayOf("90%", "100%", "110%", "125%", "140%")
             val current = prefs.getString("tv_scale", "110%") ?: "110%"
             AlertDialog.Builder(this).setTitle("Escala da interface").setSingleChoiceItems(levels, levels.indexOf(current).coerceAtLeast(0)) { d, i ->
-                prefs.edit().putString("tv_scale", levels[i]).apply(); d.dismiss(); showSettings()
-                Toast.makeText(this, "Escala salva; será aplicada ao reiniciar.", Toast.LENGTH_SHORT).show()
+                prefs.edit().putString("tv_scale", levels[i]).apply(); d.dismiss(); recreate()
             }.setNegativeButton("Cancelar", null).show()
         }
-        settingSwitch("🎬  Modo Cinema", "Oculta elementos da interface durante a navegação em tela cheia", "cinema_mode", false) { }
+        settingSwitch("Modo Cinema", "Oculta as barras do sistema para ampliar a visualização", "cinema_mode", false) { applyTvEffects() }
 
         section("⚙  Gerenciamento", "Faça cópia ou restaure suas preferências")
         settingButton("Exportar Configurações", "Compartilhar uma cópia das suas preferências") {
@@ -395,6 +379,18 @@ class MainActivity : Activity() {
         }
 
         homePanel.addView(page)
+        applyTvEffects()
+    }
+
+    private fun applyTvEffects() {
+        if (!::root.isInitialized) return
+        val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
+        val enabled = prefs.getBoolean("ambilight", false)
+        val level = prefs.getString("ambilight_intensity", "Suave")
+        val stroke = when (level) { "Forte" -> 8; "Média" -> 5; else -> 2 }
+        root.foreground = if (enabled) GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke(dp(stroke), Color.rgb(65,145,255)); cornerRadius = dp(8).toFloat() } else null
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (prefs.getBoolean("cinema_mode", false)) (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) else View.SYSTEM_UI_FLAG_VISIBLE
     }
 
     private fun chooseValue(title: String, labels: Array<String>, selected: Int, picked: (Int) -> Unit) {
