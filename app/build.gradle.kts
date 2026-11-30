@@ -34,12 +34,7 @@ android {
             useLegacyPackaging = true
         }
     }
-
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }
+}
 
 dependencies {
     implementation("org.mozilla.geckoview:geckoview:161.0.20261118180411")
