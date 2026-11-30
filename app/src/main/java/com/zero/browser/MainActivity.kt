@@ -188,7 +188,10 @@ class MainActivity : Activity() {
     private fun applyPageTheme() {
         if (!::webView.isInitialized) return
         val enabled = getSharedPreferences(prefsName, MODE_PRIVATE).getBoolean("adapt_page_theme", false)
-        if (!enabled) return
+        if (!enabled) {
+            webView.evaluateJavascript("(function(){var e=document.getElementById('00-browser-theme');if(e)e.remove();})();", null)
+            return
+        }
         val pageBg = when (currentTheme) { "Claro" -> "#F0F4FA"; "Azul" -> "#07172B"; "Escuro" -> "#0D1016"; else -> "#10091C" }
         val pageText = if (currentTheme == "Claro") "#1A2433" else "#EEE8F7"
         val pageCard = when (currentTheme) { "Claro" -> "#E5EBF4"; "Azul" -> "#102B49"; "Escuro" -> "#202735"; else -> "#24133A" }
