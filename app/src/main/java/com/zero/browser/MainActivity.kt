@@ -94,7 +94,7 @@ class MainActivity : Activity() {
 
         // Top tab strip
         val tabs = strip(44, top).apply { setPadding(dp(10), 0, dp(12), 0) }
-        tabs.addView(BrowserLogoView(this), LinearLayout.LayoutParams(dp(112), dp(40)))
+        tabs.addView(BrowserLogoView(this), LinearLayout.LayoutParams(dp(84), dp(36)))
         val active = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), 0, dp(12), 0); background = shape(panel, 13, border)
@@ -104,7 +104,11 @@ class MainActivity : Activity() {
         active.addView(label("×", 18f, muted), LinearLayout.LayoutParams(dp(20), -1))
         tabs.addView(active, LinearLayout.LayoutParams(dp(196), dp(42)))
         tabs.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        tabs.addView(label("+", 22f, white, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(34), -1))
+        tabs.addView(label("+", 22f, white, true).apply {
+            gravity = Gravity.CENTER; isFocusable = true
+            setOnClickListener { showExtensionInfo() }
+        }, LinearLayout.LayoutParams(dp(34), -1))
+        tabs.addView(toolbar("🧩") { showExtensionInfo() }, LinearLayout.LayoutParams(dp(42), -1))
         root.addView(tabs)
 
         // Navigation and address bar
@@ -165,6 +169,14 @@ class MainActivity : Activity() {
         root.addView(homePanel, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun showExtensionInfo() {
+        AlertDialog.Builder(this)
+            .setTitle("Extensões")
+            .setMessage("O 00 Browser está usando o Android System WebView. Esse mecanismo não oferece suporte direto às extensões da Chrome Web Store. Por isso, extensões do Chrome ainda não podem ser instaladas ou ativadas aqui. Para oferecer extensões reais, será necessário integrar um mecanismo de navegador compatível.")
+            .setPositiveButton("Entendi", null)
+            .show()
     }
 
     private fun readFavorites(): JSONArray {
