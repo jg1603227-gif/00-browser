@@ -269,7 +269,6 @@ class MainActivity : Activity() {
             }
             outer.addView(favoritesGrid)
         }
-        outer.addView(portal)
         applyHomeBackground()
         homePanel.removeAllViews()
         homePanel.addView(outer)
