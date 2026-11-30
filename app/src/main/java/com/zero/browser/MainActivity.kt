@@ -14,6 +14,7 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebSettings
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -308,7 +309,7 @@ class MainActivity : Activity() {
             webView.settings.userAgentString = if (it) {
                 "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
             } else WebSettings.getDefaultUserAgent(this)
-            if (!showingHome.not()) { /* keep the current screen visible */ }
+            Toast.makeText(this, "Preferência salva. Recarregue a página para aplicar.", Toast.LENGTH_SHORT).show()
         }
 
         section("Privacidade e segurança", "Ferramentas para cuidar dos seus dados")
@@ -365,7 +366,14 @@ class MainActivity : Activity() {
         val url = when {
             value.startsWith("https://") || value.startsWith("http://") -> value
             value.contains(".") && !value.contains(" ") -> "https://$value"
-            else -> "https://www.google.com/search?q=" + java.net.URLEncoder.encode(value, "UTF-8")
+            else -> {
+                val query = java.net.URLEncoder.encode(value, "UTF-8")
+                when (getSharedPreferences("browser_settings", MODE_PRIVATE).getString("search_engine", "Google")) {
+                    "Bing" -> "https://www.bing.com/search?q=$query"
+                    "DuckDuckGo" -> "https://duckduckgo.com/?q=$query"
+                    else -> "https://www.google.com/search?q=$query"
+                }
+            }
         }
         showingHome = false; homePanel.visibility = View.GONE; webView.visibility = View.VISIBLE
         tabLabel.text = url.substringAfter("://").take(24); address.setText(url)
