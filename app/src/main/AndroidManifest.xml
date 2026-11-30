@@ -8,6 +8,11 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
+            android:name=".IncognitoActivity"
+            android:exported="false"
+            android:process=":incognito"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize">
