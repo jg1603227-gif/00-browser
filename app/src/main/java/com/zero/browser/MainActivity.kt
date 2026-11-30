@@ -6,6 +6,11 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.PixelFormat
 import android.graphics.drawable.BitmapDrawable
 import android.view.Gravity
 import android.view.KeyEvent
@@ -14,6 +19,7 @@ import android.view.ViewGroup
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Drawable
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -27,6 +33,42 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
+
+private class AmbilightGlowDrawable(private val strength: Int) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val w = b.width().toFloat()
+        val h = b.height().toFloat()
+        if (w <= 0f || h <= 0f || strength <= 0) return
+
+        val radius = minOf(w, h) * 0.62f
+        fun glow(x: Float, y: Float, rgb: Int, alpha: Int) {
+            paint.shader = RadialGradient(
+                x, y, radius,
+                intArrayOf(Color.argb(alpha, Color.red(rgb), Color.green(rgb), Color.blue(rgb)),
+                    Color.argb(alpha / 2, Color.red(rgb), Color.green(rgb), Color.blue(rgb)),
+                    Color.TRANSPARENT),
+                floatArrayOf(0f, 0.42f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(b, paint)
+        }
+
+        // Brilho difuso projetado para dentro da tela, sem desenhar uma moldura.
+        glow(w / 2f, 0f, Color.rgb(45, 145, 255), strength)
+        glow(w, h / 2f, Color.rgb(115, 75, 235), strength * 3 / 4)
+        glow(w / 2f, h, Color.rgb(35, 115, 225), strength * 2 / 3)
+        glow(0f, h / 2f, Color.rgb(155, 65, 210), strength * 3 / 4)
+        paint.shader = null
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
 
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
@@ -87,6 +129,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         buildInterface()
         showHome()
+        applyTvEffects()
     }
 
     private fun buildInterface() {
@@ -458,19 +501,11 @@ class MainActivity : Activity() {
         root.scaleY = scale
         val enabled = prefs.getBoolean("ambilight", false)
         val level = prefs.getString("ambilight_intensity", "Suave")
-        val glowAlpha = when (level) { "Forte" -> 54; "Média" -> 30; else -> 14 }
-        // Ambilight discreto: iluminação ambiental no fundo, sem moldura ao redor do app.
-        root.foreground = null
-        root.background = if (enabled) GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(
-                bg,
-                Color.argb(glowAlpha, 35, 120, 220),
-                bg,
-                Color.argb(glowAlpha / 2, 110, 65, 190),
-                bg
-            )
-        ) else GradientDrawable().apply { setColor(bg) }
+        val glowAlpha = when (level) { "Forte" -> 58; "Média" -> 34; else -> 20 }
+        // O drawable é desenhado sobre a interface com gradientes radiais suaves.
+        // Assim o efeito continua visível mesmo quando as barras e páginas têm fundo opaco.
+        root.background = GradientDrawable().apply { setColor(bg) }
+        root.foreground = if (enabled) AmbilightGlowDrawable(glowAlpha) else null
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (prefs.getBoolean("cinema_mode", false)) (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) else View.SYSTEM_UI_FLAG_VISIBLE
     }
