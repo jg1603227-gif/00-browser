@@ -26,6 +26,7 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
@@ -33,7 +34,6 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var homePanel: ScrollView
     private lateinit var tabLabel: TextView
-    private lateinit var favoritesBar: LinearLayout
     private val prefsName = "browser_settings"
     private val PICK_BACKGROUND = 4102
     private var showingHome = true
@@ -139,25 +139,12 @@ class MainActivity : Activity() {
             setOnEditorActionListener { _, _, _ -> navigate(address.text.toString()); true }
         }
         omnibox.addView(address, LinearLayout.LayoutParams(0, -1, 1f))
-        omnibox.addView(toolbar("★") { Toast.makeText(this, "Página adicionada aos favoritos", Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(dp(40), -1))
+        omnibox.addView(toolbar("★") { addCurrentFavorite() }, LinearLayout.LayoutParams(dp(40), -1))
         omnibox.addView(action("Ir", true) { navigate(address.text.toString()) }, LinearLayout.LayoutParams(dp(54), dp(42)))
         nav.addView(omnibox, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(12); rightMargin = dp(12) })
         nav.addView(toolbar("◐") { Toast.makeText(this, "Tema do navegador", Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(dp(38), -1))
         nav.addView(toolbar("⋮") { showSettings() }, LinearLayout.LayoutParams(dp(38), -1))
         root.addView(nav)
-
-        // Favorites row
-        favoritesBar = strip(34, Color.rgb(22, 8, 39)).apply { setPadding(dp(12), 0, dp(12), 0) }
-        val favorites = favoritesBar
-        favorites.visibility = if (getSharedPreferences(prefsName, MODE_PRIVATE).getBoolean("show_favorites", true)) View.VISIBLE else View.GONE
-        favorites.addView(label("FAVORITOS", 12f, muted, true), LinearLayout.LayoutParams(dp(96), -1))
-        listOf("★  Nova Aba", "★  TechPulse", "★  Notas", "★  Configurações").forEachIndexed { index, name ->
-            favorites.addView(label(name, 13f, white).apply {
-                setPadding(dp(8), 0, dp(12), 0); isFocusable = true
-                setOnClickListener { when (index) { 0, 1 -> showHome(); 2 -> showNotes(); else -> showSettings() } }
-            })
-        }
-        root.addView(favorites)
 
         homePanel = ScrollView(this).apply { setFillViewport(true); setBackgroundColor(bg) }
         webView = WebView(this).apply {
@@ -178,6 +165,30 @@ class MainActivity : Activity() {
         root.addView(homePanel, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun readFavorites(): JSONArray {
+        val raw = getSharedPreferences(prefsName, MODE_PRIVATE).getString("favorites_json", "[]") ?: "[]"
+        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+
+    private fun addCurrentFavorite() {
+        val url = webView.url ?: address.text.toString().trim()
+        if (url.isBlank() || url == "about:blank") {
+            Toast.makeText(this, "Abra uma página antes de favoritar", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val favorites = readFavorites()
+        for (i in 0 until favorites.length()) {
+            if (favorites.optJSONObject(i)?.optString("url") == url) {
+                Toast.makeText(this, "Essa página já está nos favoritos", Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+        favorites.put(org.json.JSONObject().put("url", url).put("title", webView.title ?: url))
+        getSharedPreferences(prefsName, MODE_PRIVATE).edit().putString("favorites_json", favorites.toString()).apply()
+        Toast.makeText(this, "Adicionado aos favoritos da tela inicial", Toast.LENGTH_SHORT).show()
+        if (showingHome) showHome()
     }
 
     private fun showHome() {
@@ -229,6 +240,20 @@ class MainActivity : Activity() {
             })
         }
         portal.addView(cards)
+        val savedFavorites = readFavorites()
+        if (savedFavorites.length() > 0) {
+            outer.addView(label("Seus favoritos", 19f, white, true),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22); bottomMargin = dp(10) })
+            val favoritesGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            for (i in 0 until savedFavorites.length()) {
+                val item = savedFavorites.optJSONObject(i) ?: continue
+                val url = item.optString("url")
+                val name = item.optString("title").ifBlank { url }
+                favoritesGrid.addView(action("★  $name", false) { navigate(url) },
+                    LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(7) })
+            }
+            outer.addView(favoritesGrid)
+        }
         outer.addView(portal)
         applyHomeBackground()
         homePanel.removeAllViews()
@@ -315,9 +340,6 @@ class MainActivity : Activity() {
                 }
             }.show()
         }
-        settingSwitch("Mostrar barra de favoritos", "Exibe atalhos rápidos abaixo da barra de endereços", "show_favorites", true) {
-            favoritesBar.visibility = if (it) View.VISIBLE else View.GONE
-        }
         settingButton("Tamanho da fonte", "Atual: ${prefs.getInt("text_zoom", 100)}%") {
             chooseValue("Tamanho da fonte", arrayOf("75%", "90%", "100%", "110%", "125%", "150%"), intArrayOf(75, 90, 100, 110, 125, 150).indexOf(prefs.getInt("text_zoom", 100))) { i ->
                 val v = intArrayOf(75, 90, 100, 110, 125, 150)[i]; prefs.edit().putInt("text_zoom", v).apply(); webView.settings.textZoom = v; showSettings()
@@ -364,7 +386,7 @@ class MainActivity : Activity() {
         settingButton("Restaurar Padrões", "Voltar às configurações originais do navegador") {
             AlertDialog.Builder(this).setTitle("Restaurar padrões?").setMessage("Todas as preferências personalizadas serão redefinidas.")
                 .setNegativeButton("Cancelar", null).setPositiveButton("Restaurar") { _, _ ->
-                    prefs.edit().clear().apply(); favoritesBar.visibility = View.VISIBLE; showSettings()
+                    prefs.edit().clear().apply(); showSettings()
                 }.show()
         }
         settingButton("Limpar dados de navegação", "Apagar cache, histórico e cookies armazenados") {
