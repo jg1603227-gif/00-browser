@@ -152,7 +152,7 @@ class MainActivity : Activity() {
 
         homePanel = ScrollView(this).apply { setFillViewport(true); setBackgroundColor(bg) }
         webView = WebView(this).apply {
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(bg)
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true; settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
@@ -161,6 +161,7 @@ class MainActivity : Activity() {
                     super.onPageFinished(view, url)
                     val pageUrl = url ?: return
                     if (pageUrl.startsWith("http://") || pageUrl.startsWith("https://")) {
+                        applyPageTheme()
                         saveVisitedSite(pageUrl, view?.title ?: pageUrl)
                         if (!showingHome) {
                             tabLabel.text = (view?.title ?: pageUrl).take(24)
@@ -182,6 +183,22 @@ class MainActivity : Activity() {
         root.addView(homePanel, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun applyPageTheme() {
+        if (!::webView.isInitialized) return
+        val enabled = getSharedPreferences(prefsName, MODE_PRIVATE).getBoolean("adapt_page_theme", false)
+        if (!enabled) return
+        val pageBg = when (currentTheme) { "Claro" -> "#F0F4FA"; "Azul" -> "#07172B"; "Escuro" -> "#0D1016"; else -> "#10091C" }
+        val pageText = if (currentTheme == "Claro") "#1A2433" else "#EEE8F7"
+        val pageCard = when (currentTheme) { "Claro" -> "#E5EBF4"; "Azul" -> "#102B49"; "Escuro" -> "#202735"; else -> "#24133A" }
+        val colorScheme = if (currentTheme == "Claro") "light" else "dark"
+        val css = "html,body{background:$pageBg!important;color:$pageText!important;color-scheme:$colorScheme!important}" +
+            "body,main,section,article,header,footer,nav,aside,form{background-color:transparent!important;color:$pageText!important}" +
+            "input,textarea,select,button,[role=button]{background-color:$pageCard!important;color:$pageText!important;border-color:#7652A8!important}" +
+            "a{color:#B99AFF!important}"
+        val script = "(function(){var id='00-browser-theme';var old=document.getElementById(id);if(old)old.remove();var st=document.createElement('style');st.id=id;st.textContent=" + org.json.JSONObject.quote(css) + ";(document.head||document.documentElement).appendChild(st);})();"
+        webView.evaluateJavascript(script, null)
     }
 
     private fun showExtensionInfo() {
@@ -304,7 +321,11 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(8), dp(14), dp(8))
-                background = shape(panel, 14, border)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(card, panel)
+                ).apply { cornerRadius = dp(15).toFloat(); setStroke(dp(1), border) }
+                elevation = dp(5).toFloat()
                 isFocusable = true
             }
             val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -325,7 +346,11 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = shape(panel, 14, border)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(card, panel)
+                ).apply { cornerRadius = dp(15).toFloat(); setStroke(dp(1), border) }
+                elevation = dp(5).toFloat()
                 isFocusable = true
                 isClickable = true
                 setOnClickListener { click() }
@@ -368,6 +393,10 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this).setTitle("Motor de busca").setSingleChoiceItems(engines, engines.indexOf(current).coerceAtLeast(0)) { d, i ->
                 prefs.edit().putString("search_engine", engines[i]).apply(); d.dismiss(); showSettings()
             }.setNegativeButton("Cancelar", null).show()
+        }
+        settingSwitch("Adaptar cores das páginas", "Aplica um tema escuro com detalhes roxos nos sites compatíveis", "adapt_page_theme", false) { enabled ->
+            if (enabled && !showingHome) applyPageTheme()
+            else if (!enabled && !showingHome) webView.reload()
         }
         settingSwitch("Abrir buscas em nova aba", "Preserva a página atual ao realizar uma busca", "search_new_tab", false) { }
         settingSwitch("Sugestões na barra de endereços", "Mostra atalhos rápidos enquanto você digita", "address_suggestions", true) { }
