@@ -156,7 +156,20 @@ class MainActivity : Activity() {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true; settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            webViewClient = WebViewClient(); webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    val pageUrl = url ?: return
+                    if (pageUrl.startsWith("http://") || pageUrl.startsWith("https://")) {
+                        saveVisitedSite(pageUrl, view?.title ?: pageUrl)
+                        if (!showingHome) {
+                            tabLabel.text = (view?.title ?: pageUrl).take(24)
+                            address.setText(pageUrl)
+                        }
+                    }
+                }
+            }
+            webChromeClient = WebChromeClient()
             val prefs = getSharedPreferences("browser_settings", MODE_PRIVATE)
             settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
             settings.domStorageEnabled = prefs.getBoolean("dom_storage", true)
@@ -177,6 +190,23 @@ class MainActivity : Activity() {
             .setMessage("O 00 Browser está usando o Android System WebView. Esse mecanismo não oferece suporte direto às extensões da Chrome Web Store. Por isso, extensões do Chrome ainda não podem ser instaladas ou ativadas aqui. Para oferecer extensões reais, será necessário integrar um mecanismo de navegador compatível.")
             .setPositiveButton("Entendi", null)
             .show()
+    }
+
+    private fun readVisitedSites(): JSONArray {
+        val raw = getSharedPreferences(prefsName, MODE_PRIVATE).getString("visited_sites_json", "[]") ?: "[]"
+        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+
+    private fun saveVisitedSite(url: String, title: String) {
+        val sites = readVisitedSites()
+        val updated = JSONArray()
+        updated.put(org.json.JSONObject().put("url", url).put("title", title))
+        for (i in 0 until sites.length()) {
+            val item = sites.optJSONObject(i) ?: continue
+            if (item.optString("url") != url && updated.length() < 20) updated.put(item)
+        }
+        getSharedPreferences(prefsName, MODE_PRIVATE).edit()
+            .putString("visited_sites_json", updated.toString()).apply()
     }
 
     private fun readFavorites(): JSONArray {
@@ -209,49 +239,22 @@ class MainActivity : Activity() {
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(22), dp(28), dp(22)); setBackgroundColor(if (getSharedPreferences(prefsName, MODE_PRIVATE).getString("home_background_uri", null).isNullOrBlank()) bg else Color.TRANSPARENT)
         }
-        val portal = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(22))
-            background = shape(panel, 22, border)
-        }
-        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val titleBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleBlock.addView(label("TechPulse Notícias", 24f, white, true))
-        titleBlock.addView(label("Portal interno do Aura Browser", 14f, muted))
-        heading.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
-        val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        listOf("Todas", "Tecnologia", "Design", "TV & Sala").forEach { category ->
-            filters.addView(action(category, selectedCategory == category) {
-                selectedCategory = category; showHome()
-            }, LinearLayout.LayoutParams(-2, dp(42)).apply { leftMargin = dp(5) })
-        }
-        heading.addView(filters)
-        portal.addView(heading)
-
-        val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val articles = listOf(
-            Triple("TECNOLOGIA", "Simplicidade e previsibilidade em interfaces web", "Estado centralizado e delegação de eventos evitam comportamentos inesperados."),
-            Triple("DESIGN", "Variáveis CSS para temas consistentes", "Tokens semânticos em :root facilitam alternar entre Claro, Escuro e Cyberpunk sem duplicar regras."),
-            Triple("TV & SALA", "Navegador na Smart TV com o mesmo layout do PC", "Manter abas, omnibox e favoritos visíveis dentro da sala.")
-        )
-        articles.filter {
-            selectedCategory == "Todas" ||
-            (selectedCategory == "Tecnologia" && it.first == "TECNOLOGIA") ||
-            (selectedCategory == "Design" && it.first == "DESIGN") ||
-            (selectedCategory == "TV & Sala" && it.first == "TV & SALA")
-        }.forEach { article ->
-            val articleCard = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(20), dp(20), dp(18))
-                background = shape(card, 22, border); isFocusable = true; isClickable = true
-                setOnClickListener { Toast.makeText(this@MainActivity, article.second, Toast.LENGTH_SHORT).show() }
+        outer.addView(label("Sites visitados recentemente", 22f, white, true),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        val recentSites = readVisitedSites()
+        if (recentSites.length() == 0) {
+            outer.addView(label("Os sites que você abrir aparecerão aqui para acesso rápido.", 15f, muted))
+        } else {
+            val recentList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            for (i in 0 until minOf(8, recentSites.length())) {
+                val item = recentSites.optJSONObject(i) ?: continue
+                val url = item.optString("url")
+                val name = item.optString("title").ifBlank { url }
+                recentList.addView(action("↗  $name", false) { navigate(url) },
+                    LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(8) })
             }
-            articleCard.addView(label(article.first, 12f, accent, true))
-            articleCard.addView(label(article.second, 18f, white, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-            articleCard.addView(label(article.third, 15f, muted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            cards.addView(articleCard, LinearLayout.LayoutParams(0, dp(190), 1f).apply {
-                leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(18)
-            })
+            outer.addView(recentList)
         }
-        portal.addView(cards)
         val savedFavorites = readFavorites()
         if (savedFavorites.length() > 0) {
             outer.addView(label("Seus favoritos", 19f, white, true),
