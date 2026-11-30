@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.zero.browser"
-        minSdk = 23
+        minSdk = 26
         targetSdk = 28
         versionCode = 1
         versionName = "1.0"
@@ -28,4 +28,19 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+dependencies {
+    implementation("org.mozilla.geckoview:geckoview:161.0.20261118180411")
 }
