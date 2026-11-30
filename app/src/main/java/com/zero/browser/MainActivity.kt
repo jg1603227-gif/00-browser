@@ -106,7 +106,7 @@ class MainActivity : Activity() {
         tabs.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         tabs.addView(label("+", 22f, white, true).apply {
             gravity = Gravity.CENTER; isFocusable = true
-            setOnClickListener { showExtensionInfo() }
+            setOnClickListener { startActivity(Intent(this@MainActivity, IncognitoActivity::class.java)) }
         }, LinearLayout.LayoutParams(dp(34), -1))
         tabs.addView(toolbar("🧩") { showExtensionInfo() }, LinearLayout.LayoutParams(dp(42), -1))
         root.addView(tabs)
