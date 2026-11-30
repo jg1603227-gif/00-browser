@@ -355,7 +355,7 @@ class MainActivity : Activity() {
         }
         settingSwitch("Modo Cinema", "Oculta as barras do sistema para ampliar a visualização", "cinema_mode", false) { applyTvEffects() }
 
-        section("⚙  Gerenciamento", "Faça cópia ou restaure suas preferências")
+        section("Gerenciamento", "Faça cópia ou restaure suas preferências")
         settingButton("Exportar Configurações", "Compartilhar uma cópia das suas preferências") {
             val data = prefs.all.entries.joinToString("\\n") { "${it.key}=${it.value}" }
             val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, data) }
@@ -385,6 +385,9 @@ class MainActivity : Activity() {
     private fun applyTvEffects() {
         if (!::root.isInitialized) return
         val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
+        val scale = (prefs.getString("tv_scale", "110%") ?: "110%").removeSuffix("%").toFloatOrNull()?.div(100f) ?: 1.1f
+        root.scaleX = scale
+        root.scaleY = scale
         val enabled = prefs.getBoolean("ambilight", false)
         val level = prefs.getString("ambilight_intensity", "Suave")
         val stroke = when (level) { "Forte" -> 8; "Média" -> 5; else -> 2 }
